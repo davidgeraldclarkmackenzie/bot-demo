@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workbot Fleet — Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #14171c;
+    --surface: #1b1f26;
+    --surface-raised: #232830;
+    --border: #333a45;
+    --ore-amber: #e3a63e;
+    --ore-amber-dim: #8a6a2c;
+    --diamond: #5dcbea;
+    --redstone: #e24b4b;
+    --text: #ededE3;
+    --text-dim: #8b93a1;
+    --text-faint: #5a6270;
+    --hp-full: #4caf6b;
+    --hp-mid: #d9a441;
+    --hp-low: #e24b4b;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg-deep);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(227,166,62,0.06), transparent 40%),
+      radial-gradient(circle at 85% 100%, rgba(93,203,234,0.05), transparent 45%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+  a { color: inherit; }
+
+  /* ---- demo banner ---- */
+  .demo-banner {
+    background: linear-gradient(90deg, #3a2c12, #2c2412);
+    border-bottom: 1px solid var(--ore-amber-dim);
+    color: var(--ore-amber);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    text-align: center;
+    padding: 9px 16px;
+  }
+  .demo-banner b { color: #f4c565; }
+
+  /* ---- top bar ---- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 28px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .wordmark .glyph {
+    width: 34px; height: 34px;
+    background: linear-gradient(145deg, var(--ore-amber), #b9782a);
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    color: #1b1306;
+    font-size: 16px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.25) inset, 0 4px 14px -4px rgba(227,166,62,0.5);
+  }
+  .wordmark h1 {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: 0.01em;
+    margin: 0;
+  }
+  .wordmark .sub {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-faint);
+    margin-top: 2px;
+  }
+  .fleet-stats {
+    display: flex;
+    gap: 26px;
+    font-family: var(--mono);
+  }
+  .fleet-stat { text-align: right; }
+  .fleet-stat .n {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .fleet-stat .l {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+  .fleet-stat.good .n { color: var(--hp-full); }
+  .fleet-stat.warn .n { color: var(--ore-amber); }
+
+  /* ---- layout ---- */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 22px;
+    padding: 22px 28px 40px;
+    max-width: 1320px;
+    margin: 0 auto;
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-dim);
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title .count {
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 1px 7px;
+    border-radius: 20px;
+    font-size: 10.5px;
+  }
+
+  /* ---- bot roster ---- */
+  .roster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+  }
+  .bot-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 15px 13px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+  }
+  .bot-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--role-color, var(--text-faint));
+  }
+  .bot-card.low-hp { border-color: rgba(226,75,75,0.45); }
+  .bot-card.retreating { border-color: rgba(226,75,75,0.7); animation: pulse-border 1.6s ease-in-out infinite; }
+  @keyframes pulse-border {
+    0%, 100% { border-color: rgba(226,75,75,0.35); }
+    50% { border-color: rgba(226,75,75,0.85); }
+  }
+
+  .bot-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 9px;
+  }
+  .bot-name {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 14.5px;
+  }
+  .bot-name .star { color: var(--ore-amber); margin-left: 5px; font-size: 12px; }
+  .bot-role {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--role-color, var(--text-faint));
+    margin-top: 2px;
+  }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--hp-full);
+    box-shadow: 0 0 0 3px rgba(76,175,107,0.15);
+    margin-top: 4px;
+  }
+
+  .hearts { display: flex; gap: 2px; margin-bottom: 9px; }
+  .heart {
+    width: 13px; height: 12px;
+    position: relative;
+  }
+  .heart svg { width: 100%; height: 100%; display: block; }
+
+  .bot-activity {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    min-height: 16px;
+  }
+  .bot-activity .verb { color: var(--text); }
+
+  .hotbar {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 10px;
+  }
+  .slot {
+    width: 26px; height: 26px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    position: relative;
+  }
+  .slot.active {
+    border-color: var(--ore-amber);
+    box-shadow: 0 0 0 1px var(--ore-amber) inset, 0 0 8px -1px rgba(227,166,62,0.5);
+  }
+  .slot.empty { opacity: 0.35; }
+
+  .bot-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  .bot-meta .pos { color: var(--text-dim); }
+
+  /* ---- side column ---- */
+  .side { display: flex; flex-direction: column; gap: 20px; }
+
+  .log-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    height: 430px;
+  }
+  .log-panel-head {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .log-line { margin-bottom: 3px; opacity: 0; animation: fade-in 0.4s ease forwards; }
+  @keyframes fade-in { to { opacity: 1; } }
+  .log-line .who { color: var(--text-dim); }
+  .log-line .who.leader { color: var(--ore-amber); }
+  .log-line .diamond { color: var(--diamond); }
+  .log-line .redstone { color: var(--redstone); }
+  .log-line .coord { color: #8a93a3; }
+  .log-line .warn { color: var(--hp-low); }
+  .log-line .sys { color: var(--text-faint); font-style: italic; }
+
+  .ore-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 15px;
+  }
+  .ore-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+  .ore-row:last-child { border-bottom: none; }
+  .ore-name { display: flex; align-items: center; gap: 8px; }
+  .ore-swatch { width: 9px; height: 9px; border-radius: 2px; }
+  .ore-count { color: var(--text-dim); }
+
+  .scroll-track::-webkit-scrollbar { width: 8px; }
+  .scroll-track::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+</style>
+</head>
+<body>
+
+  <div class="demo-banner">
+    <b>DEMO MODE</b> — not connected to a real server. Every bot, message, and number on this screen is simulated so you can see the dashboard's layout before installing Minecraft.
+  </div>
+
+  <div class="topbar">
+    <div class="wordmark">
+      <div class="glyph">W</div>
+      <div>
+        <h1>Workbot Fleet</h1>
+        <div class="sub">Mining Squad · localhost:3000 (simulated)</div>
+      </div>
+    </div>
+    <div class="fleet-stats">
+      <div class="fleet-stat good"><div class="n" id="stat-online">5/5</div><div class="l">Bots online</div></div>
+      <div class="fleet-stat" id="stat-hp-wrap"><div class="n" id="stat-hp">86%</div><div class="l">Avg HP</div></div>
+      <div class="fleet-stat"><div class="n" id="stat-ore">142</div><div class="l">Ore found</div></div>
+      <div class="fleet-stat"><div class="n" id="stat-uptime">00:07:32</div><div class="l">Uptime</div></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <p class="panel-title">Bot roster <span class="count" id="roster-count">5 bots</span></p>
+      <div class="roster" id="roster"></div>
+
+      <p class="panel-title" style="margin-top:22px;">Known ore, this session <span class="count">from passive scans</span></p>
+      <div class="ore-panel">
+        <div id="ore-list"></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="log-panel">
+        <div class="log-panel-head">
+          <p class="panel-title" style="margin:0;">Public chat feed</p>
+        </div>
+        <div class="log-feed scroll-track" id="log-feed"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- fake fleet data — nothing here talks to a network ----
+  const ROLE_COLORS = { leader: '#e3a63e', miner: '#7fb3d5', guard: '#e2836b', support: '#8fce9c' };
+  const bots = [
+    { name: 'SquadLeader1', role: 'leader', hp: 20, maxHp: 20, weapon: '⚔', activity: 'directing the squad', x: 241, y: 68, z: -1190, group: 'Mining Squad' },
+    { name: 'Bot2', role: 'miner', hp: 20, maxHp: 20, weapon: '⛏', activity: 'mining redstone_ore', x: 233, y: 61, z: -1183, group: 'Mining Squad' },
+    { name: 'Bot3', role: 'miner', hp: 14, maxHp: 20, weapon: '🔨', activity: 'mace smash attack', x: 251, y: 64, z: -1188, group: 'Mining Squad' },
+    { name: 'Bot4', role: 'guard', hp: 8, maxHp: 20, weapon: '🏹', activity: 'engaging a skeleton', x: 219, y: 70, z: -1204, group: 'Mining Squad' },
+    { name: 'Bot5', role: 'support', hp: 20, maxHp: 20, weapon: '🛡', activity: 'wandering near home', x: 244, y: 65, z: -1179, group: 'Mining Squad' },
+  ];
+  const hotbarSlots = 9;
+
+  const oreData = [
+    { name: 'diamond_ore', color: '#5dcbea', count: 14 },
+    { name: 'redstone_ore', color: '#e24b4b', count: 27 },
+    { name: 'iron_ore', color: '#c9c1b3', count: 41 },
+    { name: 'coal_ore', color: '#6b6f76', count: 38 },
+    { name: 'gold_ore', color: '#e3c04a', count: 9 },
+    { name: 'lapis_ore', color: '#3d6fd6', count: 13 },
+  ];
+
+  // ---- render: hearts ----
+  function heartSvg(state) {
+    // state: 'full' | 'half' | 'empty'
+    const fill = state === 'empty' ? 'none' : (state === 'half' ? 'url(#halfclip)' : '#e2504f');
+    const stroke = '#7a1f1f';
+    return `<svg viewBox="0 0 16 14"><defs><clipPath id="halfclip"><rect x="0" y="0" width="8" height="14"/></clipPath></defs>
+      <path d="M8 13 L2 7.2C0.3 5.5 0.3 2.8 2.3 1.5 4 0.4 6.2 1 8 3 9.8 1 12 0.4 13.7 1.5 15.7 2.8 15.7 5.5 14 7.2 Z"
+        fill="${state==='empty' ? '#3a3f47' : '#e2504f'}" stroke="${state==='empty' ? '#3a3f47' : stroke}" stroke-width="0.6"/>
+      ${state==='half' ? `<path clip-path="url(#halfclip)" d="M8 13 L2 7.2C0.3 5.5 0.3 2.8 2.3 1.5 4 0.4 6.2 1 8 3 9.8 1 12 0.4 13.7 1.5 15.7 2.8 15.7 5.5 14 7.2 Z" fill="#e2504f"/>` : ''}
+    </svg>`;
+  }
+  function heartsHtml(hp, maxHp) {
+    const totalHearts = Math.round(maxHp / 2);
+    const filled = hp / 2;
+    let html = '';
+    for (let i = 0; i < totalHearts; i++) {
+      const remaining = filled - i;
+      const state = remaining >= 1 ? 'full' : remaining >= 0.5 ? 'half' : 'empty';
+      html += `<span class="heart">${heartSvg(state)}</span>`;
+    }
+    return html;
+  }
+
+  function hpStat(hp, maxHp) {
+    const pct = hp / maxHp;
+    if (pct <= 0.35) return 'low';
+    if (pct <= 0.7) return 'mid';
+    return 'full';
+  }
+
+  function hotbarHtml(bot) {
+    let html = '';
+    for (let i = 0; i < hotbarSlots; i++) {
+      if (i === 0) html += `<div class="slot active">${bot.weapon}</div>`;
+      else if (i === 1 && bot.role === 'guard') html += `<div class="slot">🏹</div>`;
+      else if (i === hotbarSlots - 1) html += `<div class="slot">⛺</div>`;
+      else if (i < 4) html += `<div class="slot">🪨</div>`;
+      else html += `<div class="slot empty"></div>`;
+    }
+    return html;
+  }
+
+  function activityVerb(activity) {
+    return activity;
+  }
+
+  function renderRoster() {
+    const el = document.getElementById('roster');
+    el.innerHTML = bots.map((bot) => {
+      const low = bot.hp / bot.maxHp <= 0.35;
+      const retreating = bot.activity.toLowerCase().includes('retreat');
+      const roleColor = ROLE_COLORS[bot.role] || '#8b93a1';
+      return `
+        <div class="bot-card ${low ? 'low-hp' : ''} ${retreating ? 'retreating' : ''}" style="--role-color:${roleColor}">
+          <div class="bot-head">
+            <div>
+              <div class="bot-name">${bot.name}${bot.role === 'leader' ? '<span class="star">★</span>' : ''}</div>
+              <div class="bot-role">${bot.role}</div>
+            </div>
+            <div class="status-dot"></div>
+          </div>
+          <div class="hearts">${heartsHtml(bot.hp, bot.maxHp)}</div>
+          <div class="bot-activity"><span class="verb">${activityVerb(bot.activity)}</span></div>
+          <div class="hotbar">${hotbarHtml(bot)}</div>
+          <div class="bot-meta">
+            <span class="pos">(${bot.x}, ${bot.y}, ${bot.z})</span>
+            <span>${bot.group}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('roster-count').textContent = bots.length + ' bots';
+
+    const online = bots.length;
+    const avgHp = Math.round(bots.reduce((s, b) => s + b.hp / b.maxHp, 0) / bots.length * 100);
+    document.getElementById('stat-online').textContent = online + '/' + online;
+    document.getElementById('stat-hp').textContent = avgHp + '%';
+    const hpStatEl = document.getElementById('stat-hp-wrap');
+    hpStatEl.className = 'fleet-stat ' + (avgHp < 50 ? 'warn' : 'good');
+  }
+
+  function renderOre() {
+    const el = document.getElementById('ore-list');
+    el.innerHTML = oreData.map((o) => `
+      <div class="ore-row">
+        <div class="ore-name"><span class="ore-swatch" style="background:${o.color}"></span>${o.name}</div>
+        <div class="ore-count">${o.count}</div>
+      </div>
+    `).join('');
+    document.getElementById('stat-ore').textContent = oreData.reduce((s, o) => s + o.count, 0);
+  }
+
+  // ---- simulated live chat feed ----
+  const feed = document.getElementById('log-feed');
+  const sampleLines = [
+    () => `<span class="who leader">SquadLeader1</span>: scan done (80-block radius) — 20 total: <span class="diamond">4x diamond_ore</span>, <span class="redstone">3x redstone_ore</span>, 7x iron_ore.`,
+    () => `<span class="who">Bot2</span>: got it, heading to <span class="coord">(233, 61, -1183)</span>.`,
+    () => `<span class="who">Bot3</span>: mace smash attack on entity 4821 (lunge 1/1).`,
+    () => `<span class="who">Bot4</span>: spotted a skeleton, engaging.`,
+    () => `<span class="who warn">Bot4</span>: <span class="warn">low HP! 8/20.</span>`,
+    () => `<span class="who leader">SquadLeader1</span>: on it — 5 redstone_ore blocks queued, squad splitting the work.`,
+    () => `<span class="who">Bot5</span>: nothing nearby right now, staying alert.`,
+    () => `<span class="who sys">system</span>: <span class="sys">Bot3 picked up 1x golden_apple from a chest at (240, 64, -1181).</span>`,
+    () => `<span class="who">Bot2</span>: found "iron" in 2 chest(s).`,
+    () => `<span class="who leader">SquadLeader1</span>: saved "quarry-north" — <span class="coord">(180, -1240)</span> to <span class="coord">(280, -1140)</span>. It auto-updates on the dashboard as more gets scanned.`,
+  ];
+  let lineIndex = 0;
+  function pushLine() {
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    div.innerHTML = sampleLines[lineIndex % sampleLines.length]();
+    feed.appendChild(div);
+    lineIndex++;
+    while (feed.children.length > 60) feed.removeChild(feed.firstChild);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  // seed the feed
+  for (let i = 0; i < 8; i++) pushLine();
+
+  // ---- simulated ticking state, purely cosmetic ----
+  let seconds = 452; // 00:07:32 starting point
+  function tick() {
+    seconds++;
+    const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    document.getElementById('stat-uptime').textContent = `${h}:${m}:${s}`;
+  }
+  setInterval(tick, 1000);
+  setInterval(pushLine, 3200);
+
+  // gentle drift on ore counts + occasional HP nudge, so it doesn't look static
+  setInterval(() => {
+    const o = oreData[Math.floor(Math.random() * oreData.length)];
+    o.count += Math.random() < 0.7 ? 1 : 0;
+    renderOre();
+
+    const b = bots[Math.floor(Math.random() * bots.length)];
+    if (b.role !== 'guard' || Math.random() < 0.5) {
+      b.hp = Math.min(b.maxHp, Math.max(2, b.hp + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 2 : 0)));
+    }
+    renderRoster();
+  }, 4200);
+
+  renderRoster();
+  renderOre();
+})();
+</script>
+</body>
+</html>
